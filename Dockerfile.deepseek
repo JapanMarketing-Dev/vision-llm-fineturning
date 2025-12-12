@@ -1,0 +1,72 @@
+# VRD-IU Track B: DeepSeek-OCR Fine-tuning
+FROM nvidia/cuda:12.1-cudnn8-devel-ubuntu22.04
+
+# Set environment variables
+ENV DEBIAN_FRONTEND=noninteractive
+ENV PYTHONUNBUFFERED=1
+ENV PIP_NO_CACHE_DIR=1
+ENV FLASH_ATTENTION_SKIP_CUDA_BUILD=TRUE
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    python3.12 \
+    python3.12-venv \
+    python3.12-dev \
+    python3-pip \
+    git \
+    wget \
+    curl \
+    libgl1-mesa-glx \
+    libglib2.0-0 \
+    ninja-build \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set Python 3.12 as default
+RUN update-alternatives --install /usr/bin/python python /usr/bin/python3.12 1 \
+    && update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.12 1
+
+# Upgrade pip
+RUN python -m pip install --upgrade pip
+
+# Install PyTorch with CUDA support
+RUN pip install torch==2.6.0 torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
+
+# Install DeepSeek-OCR specific dependencies
+RUN pip install \
+    transformers==4.46.3 \
+    tokenizers==0.20.3 \
+    einops \
+    addict \
+    easydict
+
+# Install flash-attention
+RUN pip install flash-attn==2.7.3 --no-build-isolation
+
+# Install ML libraries for fine-tuning
+RUN pip install \
+    accelerate>=0.34.0 \
+    peft>=0.13.0 \
+    bitsandbytes>=0.44.0 \
+    datasets>=3.0.0 \
+    safetensors>=0.4.0 \
+    sentencepiece \
+    protobuf
+
+# Install evaluation and utilities
+RUN pip install \
+    numpy \
+    pandas \
+    pillow \
+    opencv-python \
+    matplotlib \
+    tqdm \
+    kaggle
+
+# Create working directories
+RUN mkdir -p /workspace /data /outputs /root/.kaggle
+
+# Set working directory
+WORKDIR /workspace
+
+# Default command
+CMD ["bash"]

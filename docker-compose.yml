@@ -1,0 +1,115 @@
+services:
+  # ===========================================
+  # VRD-IU Track B: Qwen3-VL + Grounding DINO
+  # ===========================================
+  vrd-iu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vrd-iu-trackb
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - HF_TOKEN=${HF_TOKEN}
+      - HF_HOME=/root/.cache/huggingface
+      - KAGGLE_USERNAME=${KAGGLE_USERNAME}
+      - KAGGLE_KEY=${KAGGLE_KEY}
+      - CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-0}
+    volumes:
+      - ./workspace:/workspace
+      - ./data:/data
+      - ./outputs:/outputs
+      - huggingface_cache:/root/.cache/huggingface
+      - kaggle_cache:/root/.kaggle
+    working_dir: /workspace
+    stdin_open: true
+    tty: true
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    ipc: host
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    command: ["sleep", "infinity"]
+
+  # ===========================================
+  # Inference API Server
+  # ===========================================
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vrd-iu-api
+    runtime: nvidia
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - HF_TOKEN=${HF_TOKEN}
+      - HF_HOME=/root/.cache/huggingface
+      - CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-0}
+    volumes:
+      - ./workspace:/workspace
+      - ./data:/data
+      - ./outputs:/outputs
+      - huggingface_cache:/root/.cache/huggingface
+    working_dir: /workspace
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    ipc: host
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    entrypoint: ["python", "inference.py", "--serve"]
+    restart: unless-stopped
+
+  # ===========================================
+  # DeepSeek-OCR Fine-tuning/Evaluation
+  # ===========================================
+  deepseek-ocr:
+    build:
+      context: .
+      dockerfile: Dockerfile.deepseek
+    container_name: vrd-iu-deepseek
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - HF_TOKEN=${HF_TOKEN}
+      - HF_HOME=/root/.cache/huggingface
+      - CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-0}
+    volumes:
+      - ./workspace:/workspace
+      - ./data:/data
+      - ./outputs:/outputs
+      - huggingface_cache:/root/.cache/huggingface
+    working_dir: /workspace
+    stdin_open: true
+    tty: true
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    ipc: host
+    ulimits:
+      memlock: -1
+      stack: 67108864
+    command: ["sleep", "infinity"]
+
+volumes:
+  huggingface_cache:
+    name: vrd-iu-hf-cache
+  kaggle_cache:
+    name: vrd-iu-kaggle-cache
